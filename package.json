@@ -1,0 +1,40 @@
+{
+  "name": "pinewood-claims-portal",
+  "version": "1.4.2",
+  "description": "Pinewood Mutual policyholder claims portal — internal demo build",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "dev": "nodemon src/app.js",
+    "seed": "node scripts/seed.js",
+    "test": "echo \"no tests yet\" && exit 0"
+  },
+  "keywords": [
+    "insurance",
+    "claims",
+    "portal"
+  ],
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "better-sqlite3": "^9.4.3",
+    "body-parser": "^1.20.2",
+    "cookie-parser": "^1.4.6",
+    "dotenv": "^16.4.5",
+    "ejs": "^3.1.9",
+    "express": "^4.18.2",
+    "express-fileupload": "^1.4.3",
+    "jsonwebtoken": "^8.5.1",
+    "lodash": "4.17.15",
+    "morgan": "^1.10.0",
+    "node-fetch": "^2.7.0",
+    "node-serialize": "^0.0.4",
+    "xml2js": "^0.4.23"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

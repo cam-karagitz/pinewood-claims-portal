@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pinewood Mutual — Claims</title>
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <header class="topnav">
+    <div class="brand">🌲 Pinewood Mutual</div>
+    <nav>
+      <a href="/claims/search">Claims</a>
+      <a href="/reports/loss-run">Reports</a>
+      <% if (typeof user !== 'undefined' && user) { %>
+        <span class="who"><%- user.username %></span>
+        <a href="/auth/logout">Sign out</a>
+      <% } else { %>
+        <a href="/auth/login">Sign in</a>
+      <% } %>
+    </nav>
+  </header>
+  <main>
+    <%- body %>
+  </main>
+  <script src="/js/app.js"></script>
+</body>
+</html>

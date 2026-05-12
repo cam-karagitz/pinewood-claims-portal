@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Claim <%= claim.claim_number %> — Pinewood Mutual</title>
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <header class="topnav">
+    <div class="brand">🌲 Pinewood Mutual</div>
+    <nav>
+      <a href="/claims/search">Back to search</a>
+      <span class="who"><%- user.username %></span>
+    </nav>
+  </header>
+  <main>
+    <h1><%= claim.claim_number %> — <%- claim.claimant_name %></h1>
+    <div class="grid">
+      <section class="card">
+        <h2>Claim details</h2>
+        <dl>
+          <dt>Status</dt><dd><%= claim.status %></dd>
+          <dt>Line of business</dt><dd><%= claim.line_of_business %></dd>
+          <dt>Loss date</dt><dd><%= claim.loss_date %></dd>
+          <dt>Description</dt><dd><%- claim.description %></dd>
+          <dt>Paid</dt><dd>$<%= claim.paid_amount %></dd>
+          <dt>Reserve</dt><dd>$<%= claim.reserve_amount %></dd>
+        </dl>
+      </section>
+      <section class="card">
+        <h2>Policyholder</h2>
+        <dl>
+          <dt>Name</dt><dd><%= member.first_name %> <%= member.last_name %></dd>
+          <dt>Member ID</dt><dd><%= member.member_id %></dd>
+          <dt>Email</dt><dd><%= member.email %></dd>
+          <dt>Phone</dt><dd><%= member.phone %></dd>
+          <dt>SSN</dt><dd><%= member.ssn %></dd>
+        </dl>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Adjuster notes</h2>
+      <ul class="notes">
+        <% notes.forEach(function (n) { %>
+          <li>
+            <div class="note-meta"><%= n.username || 'system' %> · <%= n.created_at %></div>
+            <div class="note-body"><%- n.body %></div>
+          </li>
+        <% }) %>
+      </ul>
+      <form method="POST" action="/claims/<%= claim.id %>/notes">
+        <textarea name="body" rows="3" placeholder="Add a note…"></textarea>
+        <button type="submit">Add note</button>
+      </form>
+    </section>
+  </main>
+  <script src="/js/app.js"></script>
+</body>
+</html>

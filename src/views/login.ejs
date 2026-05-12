@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Sign in — Pinewood Mutual</title>
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body class="login-page">
+  <div class="card">
+    <h1>🌲 Pinewood Mutual</h1>
+    <h2>Member Sign In</h2>
+    <% if (error) { %>
+      <div class="error"><%- error %></div>
+    <% } %>
+    <form method="POST" action="/auth/login">
+      <input type="hidden" name="next" value="<%- next %>" />
+      <label>Username</label>
+      <input name="username" autocomplete="username" />
+      <label>Password</label>
+      <input type="password" name="password" autocomplete="current-password" />
+      <button type="submit">Sign in</button>
+    </form>
+    <p><a href="/auth/forgot">Forgot password?</a></p>
+  </div>
+</body>
+</html>
