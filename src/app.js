@@ -13,6 +13,7 @@ const documentRoutes = require('./routes/documents');
 const adminRoutes = require('./routes/admin');
 const integrationRoutes = require('./routes/integrations');
 const reportRoutes = require('./routes/reports');
+const vehicleRoutes = require('./routes/vehicles');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -46,6 +47,7 @@ app.use('/documents', documentRoutes);
 app.use('/admin', adminRoutes);
 app.use('/integrations', integrationRoutes);
 app.use('/reports', reportRoutes);
+app.use('/vehicles', vehicleRoutes);
 
 // Global error handler
 app.use((err, req, res, next) => {
