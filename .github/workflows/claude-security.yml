@@ -19,8 +19,32 @@ jobs:
           fetch-depth: 2
 
       - name: Claude Code security review
+        id: security
         uses: anthropics/claude-code-security-review@main
         with:
           claude-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           comment-pr: true
           upload-results: true
+
+      # Merge gate: fail the check if HIGH-severity findings remain after the
+      # false-positive filter. With branch protection requiring this job to
+      # pass, that disables the merge button. Apply the `security-override`
+      # label to bypass (e.g. accepted risk, false positive being tracked).
+      - name: Gate merge on high-severity findings
+        if: >-
+          always() &&
+          steps.security.outputs.findings-count != '' &&
+          !contains(github.event.pull_request.labels.*.name, 'security-override')
+        run: |
+          TOTAL="${{ steps.security.outputs.findings-count }}"
+          RESULTS="${{ steps.security.outputs.results-file }}"
+          HIGH="$TOTAL"
+          if [ -n "$RESULTS" ] && [ -f "$RESULTS" ] && command -v jq >/dev/null; then
+            HIGH=$(jq '[..|objects|select(has("severity"))|select((.severity|tostring|ascii_upcase)=="HIGH")]|length' "$RESULTS" 2>/dev/null || echo "$TOTAL")
+          fi
+          echo "Findings: $TOTAL total, $HIGH high-severity"
+          if [ "${HIGH:-0}" -gt 0 ]; then
+            echo "::error::$HIGH high-severity security finding(s). Resolve them, or apply the 'security-override' label with a documented reason."
+            exit 1
+          fi
+          echo "No high-severity findings. Merge allowed."
