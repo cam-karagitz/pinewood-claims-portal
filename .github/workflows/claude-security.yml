@@ -13,13 +13,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        # actions/checkout v4.1.7
+        uses: actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 2
 
       - name: Claude Code security review
-        uses: anthropics/claude-code-security-review@main
+        # NOTE: this SHA is intentionally a 40-zero placeholder. Pin to a real
+        # release commit from anthropics/claude-code-security-review before
+        # enabling — update intentionally, never via @main.
+        uses: anthropics/claude-code-security-review@0000000000000000000000000000000000000000
         with:
           claude-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           comment-pr: true
