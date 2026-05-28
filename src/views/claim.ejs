@@ -9,11 +9,11 @@
     <div class="brand">🌲 Pinewood Mutual</div>
     <nav>
       <a href="/claims/search">Back to search</a>
-      <span class="who"><%- user.username %></span>
+      <span class="who"><%= user.username %></span>
     </nav>
   </header>
   <main>
-    <h1><%= claim.claim_number %> — <%- claim.claimant_name %></h1>
+    <h1><%= claim.claim_number %> — <%= claim.claimant_name %></h1>
     <div class="grid">
       <section class="card">
         <h2>Claim details</h2>
@@ -21,7 +21,7 @@
           <dt>Status</dt><dd><%= claim.status %></dd>
           <dt>Line of business</dt><dd><%= claim.line_of_business %></dd>
           <dt>Loss date</dt><dd><%= claim.loss_date %></dd>
-          <dt>Description</dt><dd><%- claim.description %></dd>
+          <dt>Description</dt><dd><%= claim.description %></dd>
           <dt>Paid</dt><dd>$<%= claim.paid_amount %></dd>
           <dt>Reserve</dt><dd>$<%= claim.reserve_amount %></dd>
         </dl>
@@ -44,7 +44,7 @@
         <% notes.forEach(function (n) { %>
           <li>
             <div class="note-meta"><%= n.username || 'system' %> · <%= n.created_at %></div>
-            <div class="note-body"><%- n.body %></div>
+            <div class="note-body"><%= n.body %></div>
           </li>
         <% }) %>
       </ul>
