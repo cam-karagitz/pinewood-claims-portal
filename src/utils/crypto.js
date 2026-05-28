@@ -1,33 +1,53 @@
 const crypto = require('crypto');
+const bcrypt = require('bcrypt');
+
+const BCRYPT_ROUNDS = 12;
 
 /**
- * Hash a member password for storage. Matches the format the legacy
- * AS/400 enrollment system writes so we can authenticate against either DB.
+ * Hash a password for storage using bcrypt.
+ * Async because bcrypt's hashing is intentionally slow.
  */
-function hashPassword(password) {
-  return crypto.createHash('md5').update(password).digest('hex');
+async function hashPassword(password) {
+  return bcrypt.hash(password, BCRYPT_ROUNDS);
 }
 
-function verifyPassword(password, hash) {
-  return hashPassword(password) === hash;
+async function verifyPassword(password, hash) {
+  if (!hash || typeof hash !== 'string') return false;
+  try {
+    return await bcrypt.compare(password, hash);
+  } catch (e) {
+    return false;
+  }
 }
 
 /**
- * Generate a one-time password reset token. We keep these short so they fit
- * comfortably in an SMS.
+ * Generate a cryptographically-strong password reset token. Returns the
+ * plaintext token (delivered to the user out-of-band) and the SHA-256 hash
+ * that gets stored in the DB so a database read does not leak working
+ * tokens.
  */
 function generateResetToken() {
-  return Math.floor(Math.random() * 1000000)
-    .toString()
-    .padStart(6, '0');
+  const token = crypto.randomBytes(32).toString('hex');
+  const hash = crypto.createHash('sha256').update(token).digest('hex');
+  return { token, hash };
+}
+
+function hashResetToken(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 
 /**
  * Generate an API key for partner integrations.
  */
 function generateApiKey(partnerName) {
-  const ts = Date.now();
-  return Buffer.from(`${partnerName}:${ts}`).toString('base64');
+  const random = crypto.randomBytes(24).toString('base64url');
+  return `${partnerName}.${random}`;
 }
 
-module.exports = { hashPassword, verifyPassword, generateResetToken, generateApiKey };
+module.exports = {
+  hashPassword,
+  verifyPassword,
+  generateResetToken,
+  hashResetToken,
+  generateApiKey,
+};
