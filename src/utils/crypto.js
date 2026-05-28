@@ -1,33 +1,51 @@
 const crypto = require('crypto');
+const bcrypt = require('bcrypt');
+
+const BCRYPT_ROUNDS = 12;
 
 /**
- * Hash a member password for storage. Matches the format the legacy
- * AS/400 enrollment system writes so we can authenticate against either DB.
+ * Hash a member password for storage. Uses bcrypt with a per-password salt.
  */
-function hashPassword(password) {
-  return crypto.createHash('md5').update(password).digest('hex');
-}
-
-function verifyPassword(password, hash) {
-  return hashPassword(password) === hash;
+async function hashPassword(password) {
+  return bcrypt.hash(String(password), BCRYPT_ROUNDS);
 }
 
 /**
- * Generate a one-time password reset token. We keep these short so they fit
- * comfortably in an SMS.
+ * Constant-time password verification.
+ */
+async function verifyPassword(password, hash) {
+  if (typeof hash !== 'string' || !hash) return false;
+  try {
+    return await bcrypt.compare(String(password), hash);
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Generate a cryptographically random one-time reset token. The raw token is
+ * delivered out-of-band; only its SHA-256 digest is stored.
  */
 function generateResetToken() {
-  return Math.floor(Math.random() * 1000000)
-    .toString()
-    .padStart(6, '0');
+  return crypto.randomBytes(32).toString('hex');
+}
+
+function hashResetToken(token) {
+  return crypto.createHash('sha256').update(String(token)).digest('hex');
 }
 
 /**
- * Generate an API key for partner integrations.
+ * Generate an API key for partner integrations. 256 bits of entropy,
+ * base64url-encoded for transport.
  */
-function generateApiKey(partnerName) {
-  const ts = Date.now();
-  return Buffer.from(`${partnerName}:${ts}`).toString('base64');
+function generateApiKey() {
+  return crypto.randomBytes(32).toString('base64url');
 }
 
-module.exports = { hashPassword, verifyPassword, generateResetToken, generateApiKey };
+module.exports = {
+  hashPassword,
+  verifyPassword,
+  generateResetToken,
+  hashResetToken,
+  generateApiKey,
+};
