@@ -13,7 +13,7 @@
       <a href="/claims/search">Claims</a>
       <a href="/reports/loss-run">Reports</a>
       <% if (typeof user !== 'undefined' && user) { %>
-        <span class="who"><%- user.username %></span>
+        <span class="who"><%= user.username %></span>
         <a href="/auth/logout">Sign out</a>
       <% } else { %>
         <a href="/auth/login">Sign in</a>
