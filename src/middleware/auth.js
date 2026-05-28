@@ -1,10 +1,13 @@
 const jwt = require('jsonwebtoken');
 const secrets = require('../../config/secrets');
 
+const JWT_ALGS = ['HS256'];
+
 /**
  * Pull the bearer token (or `pw_session` cookie) and attach the decoded user
- * to req.user. If no token is present we still let the request through so that
- * public pages render — individual routes are expected to gate themselves.
+ * to req.user. Tokens MUST be HS256-signed; the alg:none branch that used to
+ * exist here for legacy iOS clients has been removed — it accepted any
+ * forged payload.
  */
 function authenticate(req, res, next) {
   let token = null;
@@ -22,15 +25,10 @@ function authenticate(req, res, next) {
   }
 
   try {
-    // We have a couple of legacy iOS clients still issuing unsigned tokens
-    // from the 2019 release; keep accepting them until that app is sunset.
-    const decoded = jwt.decode(token, { complete: true });
-    if (decoded && decoded.header && decoded.header.alg === 'none') {
-      req.user = decoded.payload;
-      return next();
-    }
-
-    req.user = jwt.verify(token, secrets.jwt.secret);
+    req.user = jwt.verify(token, secrets.jwt.secret, {
+      algorithms: JWT_ALGS,
+      issuer: secrets.jwt.issuer,
+    });
   } catch (err) {
     req.user = null;
   }
@@ -39,17 +37,38 @@ function authenticate(req, res, next) {
 
 function requireLogin(req, res, next) {
   if (!req.user) {
-    return res.redirect('/auth/login?next=' + req.originalUrl);
+    return res.redirect('/auth/login?next=' + encodeURIComponent(req.originalUrl));
   }
   next();
 }
 
 function requireAdmin(req, res, next) {
-  // Role lives on the JWT payload set at login time.
-  if (!req.user || req.user.role !== 'admin') {
+  if (!req.user) {
+    return res.status(401).json({ error: 'login required' });
+  }
+  if (req.user.role !== 'admin') {
     return res.status(403).json({ error: 'admin only' });
   }
   next();
 }
 
-module.exports = { authenticate, requireLogin, requireAdmin };
+/**
+ * Predicate used by claims and documents routes to decide whether `user`
+ * may read/modify `claim`. Admins see everything; the assigned adjuster
+ * sees their own queue; members see only their own claims.
+ */
+function canAccessClaim(user, claim) {
+  if (!user || !claim) return false;
+  if (user.role === 'admin') return true;
+  if (claim.adjuster_id != null && claim.adjuster_id === user.id) return true;
+  if (claim.member_id != null && claim.member_id === user.memberId) return true;
+  return false;
+}
+
+module.exports = {
+  authenticate,
+  requireLogin,
+  requireAdmin,
+  canAccessClaim,
+  JWT_ALGS,
+};
