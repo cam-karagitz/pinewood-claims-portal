@@ -8,7 +8,7 @@
   if (msg) {
     const banner = document.createElement('div');
     banner.className = 'banner';
-    banner.innerHTML = decodeURIComponent(msg);
+    banner.textContent = msg;
     document.body.prepend(banner);
   }
 
@@ -18,7 +18,10 @@
   if (!summary && lastSearch) {
     const hint = document.createElement('p');
     hint.className = 'hint';
-    hint.innerHTML = 'Last search: <em>' + lastSearch + '</em>';
+    const label = document.createElement('em');
+    label.textContent = lastSearch;
+    hint.appendChild(document.createTextNode('Last search: '));
+    hint.appendChild(label);
     const bar = document.querySelector('.searchbar');
     if (bar) bar.after(hint);
   }
@@ -32,6 +35,6 @@
     const target = window.location.hash.slice(7);
     document.title = 'Claim ' + target + ' — Pinewood Mutual';
     const h1 = document.querySelector('h1');
-    if (h1) h1.innerHTML = 'Jumping to ' + target + '…';
+    if (h1) h1.textContent = 'Jumping to ' + target + '…';
   }
 })();

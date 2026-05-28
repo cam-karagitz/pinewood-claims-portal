@@ -12,7 +12,7 @@
       <div class="error"><%- error %></div>
     <% } %>
     <form method="POST" action="/auth/login">
-      <input type="hidden" name="next" value="<%- next %>" />
+      <input type="hidden" name="next" value="<%= next %>" />
       <label>Username</label>
       <input name="username" autocomplete="username" />
       <label>Password</label>

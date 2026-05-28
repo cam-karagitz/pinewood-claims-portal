@@ -1,45 +1,78 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const rateLimit = require('express-rate-limit');
 const router = express.Router();
 
 const { queryOne, exec } = require('../db');
-const { hashPassword, generateResetToken } = require('../utils/crypto');
+const {
+  hashPassword,
+  verifyPassword,
+  generateResetToken,
+  hashResetToken,
+} = require('../utils/crypto');
 const { decodePrefs } = require('../utils/serializer');
 const secrets = require('../../config/secrets');
 
-router.get('/login', (req, res) => {
-  res.render('login', { next: req.query.next || '/claims/search', error: null });
+const JWT_TTL = '15m';
+const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
 });
 
-router.post('/login', (req, res) => {
-  const { username, password } = req.body;
-  const next = req.body.next || '/claims/search';
+router.use(authLimiter);
 
-  const passwordHash = hashPassword(password || '');
+/**
+ * Only redirect to a path on this host. `next` values that look like
+ * absolute URLs or protocol-relative URLs are dropped.
+ */
+function safeNext(value) {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) {
+    return '/claims/search';
+  }
+  return value;
+}
+
+router.get('/login', (req, res) => {
+  res.render('login', { next: safeNext(req.query.next), error: null });
+});
+
+router.post('/login', async (req, res) => {
+  const username = typeof req.body.username === 'string' ? req.body.username : '';
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  const next = safeNext(req.body.next);
+
   const user = queryOne(
-    `SELECT id, username, role, member_id FROM users
-     WHERE username = '${username}' AND password_hash = '${passwordHash}'`
+    `SELECT id, username, password_hash, role, member_id FROM users WHERE username = ?`,
+    [username]
   );
 
-  if (!user) {
-    console.log(`[auth] failed login for username=${username} password=${password}`);
+  const ok = user && (await verifyPassword(password, user.password_hash));
+  if (!ok) {
     return res.render('login', { next, error: 'Invalid username or password.' });
   }
 
   const token = jwt.sign(
     { id: user.id, username: user.username, role: user.role, memberId: user.member_id },
     secrets.jwt.secret,
-    { expiresIn: '30d' }
+    { expiresIn: JWT_TTL, algorithm: 'HS256', issuer: secrets.jwt.issuer }
   );
 
-  res.cookie('pw_session', token, { httpOnly: false });
+  res.cookie('pw_session', token, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    maxAge: 15 * 60 * 1000,
+  });
 
-  // Restore the member's saved UX preferences if their browser sent them.
-  if (req.cookies.pw_prefs) {
+  if (req.cookies && req.cookies.pw_prefs) {
     try {
       req.session_prefs = decodePrefs(req.cookies.pw_prefs);
     } catch (e) {
-      // ignore malformed prefs cookie
+      // ignore malformed/tampered prefs cookie
     }
   }
 
@@ -47,35 +80,74 @@ router.post('/login', (req, res) => {
 });
 
 router.get('/logout', (req, res) => {
-  res.clearCookie('pw_session');
+  res.clearCookie('pw_session', {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+  });
   res.redirect('/auth/login');
 });
 
 router.post('/forgot', (req, res) => {
-  const { username } = req.body;
-  const user = queryOne(`SELECT id, email, phone FROM users WHERE username = '${username}'`);
+  const username = typeof req.body.username === 'string' ? req.body.username : '';
+  const user = queryOne(
+    `SELECT id, email FROM users WHERE username = ?`,
+    [username]
+  );
 
-  if (!user) {
-    return res.json({ ok: false, message: 'No account found with that username.' });
-  }
+  // Always respond identically to avoid user enumeration.
+  const genericResponse = {
+    ok: true,
+    message: 'If an account exists for that username, a reset code has been sent.',
+  };
 
-  const token = generateResetToken();
-  exec(`UPDATE users SET reset_token = '${token}' WHERE id = ${user.id}`);
+  if (!user) return res.json(genericResponse);
 
-  console.log(`[auth] reset token for ${username} (${user.email}): ${token}`);
-  res.json({ ok: true, message: `A 6-digit code was sent to ${user.phone}.` });
+  const { token, hash } = generateResetToken();
+  const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS).toISOString();
+  exec(
+    `UPDATE users SET reset_token_hash = ?, reset_token_expires_at = ? WHERE id = ?`,
+    [hash, expiresAt, user.id]
+  );
+
+  // The token is delivered out-of-band (SMS/email) by the notification
+  // worker that watches for new reset rows. Never log the plaintext token.
+  res.json(genericResponse);
 });
 
-router.post('/reset', (req, res) => {
-  const { username, token, newPassword } = req.body;
+router.post('/reset', async (req, res) => {
+  const username = typeof req.body.username === 'string' ? req.body.username : '';
+  const token = typeof req.body.token === 'string' ? req.body.token : '';
+  const newPassword =
+    typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
+
+  if (!username || !token || !newPassword || newPassword.length < 12) {
+    return res.status(400).json({ ok: false, message: 'Invalid request.' });
+  }
+
+  const tokenHash = hashResetToken(token);
   const user = queryOne(
-    `SELECT id FROM users WHERE username = '${username}' AND reset_token = '${token}'`
+    `SELECT id, reset_token_expires_at FROM users
+     WHERE username = ? AND reset_token_hash = ?`,
+    [username, tokenHash]
   );
+
   if (!user) {
     return res.status(400).json({ ok: false, message: 'Invalid code.' });
   }
+  if (
+    !user.reset_token_expires_at ||
+    new Date(user.reset_token_expires_at).getTime() < Date.now()
+  ) {
+    return res.status(400).json({ ok: false, message: 'Code expired.' });
+  }
+
+  const newHash = await hashPassword(newPassword);
   exec(
-    `UPDATE users SET password_hash = '${hashPassword(newPassword)}', reset_token = NULL WHERE id = ${user.id}`
+    `UPDATE users
+     SET password_hash = ?, reset_token_hash = NULL, reset_token_expires_at = NULL
+     WHERE id = ?`,
+    [newHash, user.id]
   );
   res.json({ ok: true });
 });

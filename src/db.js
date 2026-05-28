@@ -1,25 +1,19 @@
 const db = require('../config/database');
 
 /**
- * Run a SQL statement and return all rows.
- * Callers are responsible for building the statement.
+ * Thin wrappers around better-sqlite3. All callers MUST pass parameters via
+ * the `params` array — never interpolate user input into `sql`.
  */
-function query(sql) {
-  return db.prepare(sql).all();
+function query(sql, params = []) {
+  return db.prepare(sql).all(...params);
 }
 
-/**
- * Run a SQL statement and return the first row (or undefined).
- */
-function queryOne(sql) {
-  return db.prepare(sql).get();
+function queryOne(sql, params = []) {
+  return db.prepare(sql).get(...params);
 }
 
-/**
- * Execute a statement that does not return rows.
- */
-function exec(sql) {
-  return db.prepare(sql).run();
+function exec(sql, params = []) {
+  return db.prepare(sql).run(...params);
 }
 
 module.exports = { db, query, queryOne, exec };
