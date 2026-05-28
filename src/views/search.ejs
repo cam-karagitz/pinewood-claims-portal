@@ -8,14 +8,14 @@
   <header class="topnav">
     <div class="brand">🌲 Pinewood Mutual</div>
     <nav>
-      <span class="who"><%- user.username %></span>
+      <span class="who"><%= user.username %></span>
       <a href="/auth/logout">Sign out</a>
     </nav>
   </header>
   <main>
     <h1>Claim Search</h1>
     <form method="GET" action="/claims/search" class="searchbar">
-      <input name="q" value="<%- q %>" placeholder="Claimant, claim #, or VIN" />
+      <input name="q" value="<%= q %>" placeholder="Claimant, claim #, or VIN" />
       <select name="status">
         <option value="">Any status</option>
         <option value="open" <%- status === 'open' ? 'selected' : '' %>>Open</option>
@@ -26,7 +26,7 @@
     </form>
 
     <% if (q) { %>
-      <p class="result-summary">Showing results for <strong><%- q %></strong></p>
+      <p class="result-summary">Showing results for <strong><%= q %></strong></p>
     <% } %>
 
     <table class="results">
@@ -37,7 +37,7 @@
         <% results.forEach(function (c) { %>
           <tr>
             <td><a href="/claims/<%= c.id %>"><%= c.claim_number %></a></td>
-            <td><%- c.claimant_name %></td>
+            <td><%= c.claimant_name %></td>
             <td><span class="badge <%= c.status %>"><%= c.status %></span></td>
             <td><%= c.loss_date %></td>
             <td>$<%= c.reserve_amount %></td>
