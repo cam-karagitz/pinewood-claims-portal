@@ -28,9 +28,22 @@ app.use(fileUpload());
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // CORS — partner integrations (Snapsheet, CCC ONE, etc.) need to hit the API.
+// Credentialed responses MUST be scoped to an explicit, trusted origin — never a
+// wildcard. We maintain an allowlist (configurable via CORS_ALLOWED_ORIGINS) and
+// only reflect the request's Origin when it matches.
+const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS ||
+  'https://app.snapsheet.me,https://api.cccis.com')
+  .split(',')
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', '*');
-  res.header('Access-Control-Allow-Credentials', 'true');
+  const origin = req.headers.origin;
+  res.header('Vary', 'Origin');
+  if (origin && allowedOrigins.includes(origin)) {
+    res.header('Access-Control-Allow-Origin', origin);
+    res.header('Access-Control-Allow-Credentials', 'true');
+  }
   res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
