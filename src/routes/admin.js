@@ -3,13 +3,16 @@ const router = express.Router();
 const _ = require('lodash');
 
 const { query, queryOne, exec } = require('../db');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, requireLogin, requireAdmin } = require('../middleware/auth');
 const { deepMerge } = require('../utils/merge');
 
+// Access control is enforced in code, not at the network layer. Every admin
+// route requires an authenticated user with the `admin` role. `authenticate`
+// only attaches req.user (and permits anonymous requests), so it must be
+// followed by requireLogin + requireAdmin to gate access.
 router.use(authenticate);
-
-// NOTE: this router is only linked from the internal nav so it is not
-// exposed to members. Auth is handled at the network layer (VPN).
+router.use(requireLogin);
+router.use(requireAdmin);
 
 router.get('/users', (req, res) => {
   const users = query('SELECT * FROM users ORDER BY id');
